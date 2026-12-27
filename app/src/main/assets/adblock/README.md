@@ -48,6 +48,6 @@ update channel (#127) doesn't carry it — like the uBlock files it is read
 from the APK's assets only — so edit it here, by hand. Written by the
 Freedom Browser authors and licensed under the GNU General Public License
 v3 only (GPL-3.0-only, `COPYING.GPL-3.0.txt`), as the uBlock rules it extends — unlike the
-rest of Freedom's own code, whose licence isn't decided yet — so
+rest of Freedom's own code, which is under the MPL-2.0 — so
 `app/licences/bundled.json` lists it as a GPL-3.0-only component (shown on the
 Open-source licences screen), not under `own`.
