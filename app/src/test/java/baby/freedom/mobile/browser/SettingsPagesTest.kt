@@ -203,6 +203,9 @@ class SettingsPagesTest {
             ),
             groups("ipfs"),
         )
+        for (term in listOf("handshake", "hns://", "dnslink")) {
+            assertEquals(listOf(SettingsPage.Names to listOf(SettingsSection.Ens)), groups(term))
+        }
         assertEquals(listOf(SettingsPage.Names to listOf(SettingsSection.Ens)), groups("eth.limo"))
         assertEquals(listOf(SettingsPage.Names to listOf(SettingsSection.Ens)), groups("colibri"))
         // #548: the switch's plain name, and the technical words now only

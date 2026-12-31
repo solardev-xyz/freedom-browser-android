@@ -389,7 +389,7 @@ private fun contentUriForSubmit(url: String): String? {
     // A name's own virtual origin (`https://<name>.ens.…`, what Reload
     // of a name-addressed page maps to via [BrowserState.effectiveFetchUrl])
     // displays as the bare name — not content to probe: the gateway
-    // would be asked for `vitalik.eth/`. It loads as a plain URL, and
+    // would be asked for `member.eth/`. It loads as a plain URL, and
     // the interceptor's document re-check resolves the name (#99), and
     // holds a typed-scheme assertion (#97).
     if (!CONTENT_SCHEMES_FOR_SUBMIT.any { display.startsWith(it) }) return null
@@ -1147,7 +1147,7 @@ fun BrowserScreen(
     // job (so the direct-content and ens→content paths can share the
     // same routine).
     //
-    // For the demo surprise — "look, vitalik.eth also works" — the
+    // For the demo surprise — "look, member.eth also works" — the
     // error page's `protocol` hint always resolves to whichever of the
     // three schemes the URI actually used, so a failure still signals
     // clearly to the user which network we were trying. A *successful*
@@ -1440,6 +1440,9 @@ fun BrowserScreen(
         // `loadUrl`, like [namedByUser] — never an error page's.
         bypassCache: Boolean = false,
     ) {
+        // Only a direct address-bar action may start a Handshake lookup.
+        if (HnsDnsLink.claims(raw)) return
+
         // "Continue once" on the tab's not-cross-checked warning (#96):
         // the one navigation it was shown for, again, with its answer
         // let through. Its token is the tab's own, so a page can't
@@ -1807,6 +1810,40 @@ fun BrowserScreen(
         }
 
         target.loadUrl(url, namedByUser = namedByUser, bypassCache = bypassCache)
+    }
+
+    // Keep a single visit in memory. A page change discards both consent decisions.
+    val hnsGeneration = state.loadGeneration
+    var hnsVisit by remember(state) { mutableStateOf<Pair<Int, String>?>(null) }
+    val foreground = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val hnsAllowed by rememberUpdatedState(
+        HnsDnsLink.allowed(state.private, tor.enabled || tor.running || tor.proxy != null, externalIpfsGateway.isNotEmpty()),
+    )
+    fun canLookUpHns() = hnsAllowed && !TorRouting.isRouted && Gateways.externalIpfsBase.isEmpty() &&
+        state === tabs.active && state.loadGeneration == hnsGeneration &&
+        foreground.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    fun hnsNotice(message: Int) {
+        scope.launch { snackbarHostState.showSnackbar(Strings.get(message)) }
+    }
+    hnsVisit?.let { (generation, name) ->
+        if (generation != hnsGeneration || !hnsAllowed) {
+            LaunchedEffect(generation, name) {
+                hnsVisit = null
+                hnsNotice(if (generation != hnsGeneration) R.string.hns_interrupted else R.string.hns_unavailable)
+            }
+        } else {
+            key(state, generation, name) {
+                HnsDialog(
+                    name = name,
+                    allowed = { hnsVisit != null && canLookUpHns() },
+                    onDismiss = { hnsVisit = null },
+                    onOpen = { uri ->
+                        hnsVisit = null
+                        if (canLookUpHns()) submit(state, uri)
+                    },
+                )
+            }
+        }
     }
 
     // The bar's Reload and the Reload on a tab whose renderer went away
@@ -2567,7 +2604,8 @@ fun BrowserScreen(
         // [dismissKeyboardOnTap] — inside it, a press on a row cleared
         // focus and unmounted the panel before the click landed (#170,
         // see [PageWithSuggestions]).
-        val suggestionsShown = addressFocused && addressBarEdited && addressQuery.isNotEmpty()
+        val suggestionsShown = addressFocused && addressBarEdited && addressQuery.isNotEmpty() &&
+            !HnsDnsLink.claims(addressQuery)
         PageWithSuggestions(
             dismissKeyboardOnTap = dismissKeyboardOnTap,
             modifier = Modifier
@@ -2810,7 +2848,21 @@ fun BrowserScreen(
                         // click.
                         scope.launch {
                             delay(50)
-                            submit(state, text)
+                            if (!HnsDnsLink.claims(text)) {
+                                submit(state, text)
+                            } else if (state === tabs.active && state.loadGeneration != hnsGeneration) {
+                                hnsNotice(R.string.hns_interrupted)
+                            } else if (state === tabs.active) {
+                                keyboard?.hide()
+                                focusManager.clearFocus()
+                                addressBarEdited = false
+                                val name = HnsDnsLink.root(text)
+                                when {
+                                    name == null -> hnsNotice(R.string.hns_bad_address)
+                                    !canLookUpHns() -> hnsNotice(R.string.hns_unavailable)
+                                    else -> hnsVisit = hnsGeneration to name
+                                }
+                            }
                         }
                     },
                     onBack = goBack,

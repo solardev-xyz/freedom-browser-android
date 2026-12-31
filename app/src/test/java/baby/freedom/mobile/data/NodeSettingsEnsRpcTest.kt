@@ -46,6 +46,47 @@ class NodeSettingsEnsRpcTest {
     private val chains = ChainStore(chainFile)
     private val keys = RpcKeyStore(secretsFile, AesGcmCipher { aes })
     private val settings = NodeSettings.forTesting(settingsFile, chains, keys)
+    @Test
+    fun `Handshake requires opt-in and can be disabled again`() = runBlocking {
+        assertFalse(settings.hnsEnabled.first())
+        settings.setHnsEnabled(true)
+        val reopened = NodeSettings.forTesting(settingsFile, chains, keys)
+        assertTrue(reopened.hnsEnabled.first())
+        assertFalse(reopened.openWithoutGateway.first())
+        reopened.setHnsEnabled(false)
+        assertFalse(settings.hnsEnabled.first())
+    }
+
+    @Test
+    fun `saving and forgetting a resolver leave the Handshake switch alone`() = runBlocking {
+        val url = "https://resolver.example:8443/dns-query"
+        assertEquals("", settings.hnsResolverUrl.first())
+        assertTrue(settings.setHnsResolverUrl(url))
+        val reopened = NodeSettings.forTesting(settingsFile, chains, keys)
+        assertEquals(url, reopened.hnsResolverUrl.first())
+        assertFalse(reopened.hnsEnabled.first())
+        reopened.setHnsEnabled(true)
+        assertEquals(url, settings.hnsResolverUrl.first())
+        assertTrue(reopened.setHnsResolverUrl(""))
+        assertTrue(settings.hnsEnabled.first())
+        assertEquals("", settings.hnsResolverUrl.first())
+        assertTrue(settingsFile.state.value.asMap().keys.none { it.name == "hns_resolver_url" })
+    }
+
+    @Test
+    fun `an invalid resolver cannot overwrite or prefill a saved address`() = runBlocking {
+        val url = "https://resolver.example/dns-query"
+        assertTrue(settings.setHnsResolverUrl(url))
+        for (bad in listOf("http://a.example/q", "https://user@a.example/q", "https://a.example",
+            "https://a.example/q?dns=abc", "https://a.example/q#fragment", "https://service.onion/q",
+            "https://a.example/" + "q".repeat(495), " ")) {
+            assertFalse(settings.setHnsResolverUrl(bad))
+            assertEquals(url, settings.hnsResolverUrl.first())
+        }
+        settingsFile.state.value = mutablePreferencesOf(stringPreferencesKey("hns_resolver_url") to "http://a.example/q")
+        assertEquals("", settings.hnsResolverUrl.first())
+    }
+
     private fun config() = runBlocking { settings.ensRpcConfig.first() }
     private fun mainnetRpcs() = runBlocking {
         chains.chains.first().first { it.id == BuiltInChains.ETHEREUM.id }.userRpcUrls

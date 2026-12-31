@@ -16,6 +16,7 @@ import baby.freedom.mobile.browser.AdblockCategory
 import baby.freedom.mobile.browser.AdblockLocaleDefaults
 import androidx.datastore.preferences.preferencesDataStore
 import baby.freedom.mobile.browser.ExternalEndpoints
+import baby.freedom.mobile.browser.HnsResolver
 import baby.freedom.mobile.browser.SearchEngines
 import baby.freedom.mobile.browser.normalizeAllowlistHost
 import baby.freedom.mobile.ens.EnsRpcConfig
@@ -835,7 +836,7 @@ class NodeSettings private constructor(
 
     /**
      * *Always open without gateway* (#537): a page on an ENS/Swarm gateway
-     * (`vitalik.eth.limo`, `<name>.bzz.link`, …) that has a native version
+     * (`operator.eth.limo`, `<name>.bzz.link`, …) that has a native version
      * opens that `ipfs://` / `bzz://` address instead
      * ([baby.freedom.mobile.browser.GatewayOffer]). Not every such page:
      * one whose name's answer wasn't cross-checked, one the user reached
@@ -854,7 +855,31 @@ class NodeSettings private constructor(
         store.edit { it[Keys.OPEN_WITHOUT_GATEWAY] = enabled }
     }
 
+    /** Enabling Handshake and saving a resolver are separate choices. */
+    val hnsEnabled: Flow<Boolean> = store.data.map { it[Keys.HNS_ENABLED] ?: false }
+
+    suspend fun setHnsEnabled(enabled: Boolean) {
+        store.edit { prefs ->
+            if (enabled) prefs[Keys.HNS_ENABLED] = true else prefs.remove(Keys.HNS_ENABLED)
+        }
+    }
+
+    /** Only Settings writes this preference. Overrides and answers stay in the visit dialog. */
+    val hnsResolverUrl: Flow<String> = store.data.map { prefs ->
+        prefs[Keys.HNS_RESOLVER_URL]?.takeIf { HnsResolver.endpoint(it) != null }.orEmpty()
+    }
+
+    suspend fun setHnsResolverUrl(url: String): Boolean {
+        if (url.isNotEmpty() && HnsResolver.endpoint(url) == null) return false
+        store.edit { prefs ->
+            if (url.isEmpty()) prefs.remove(Keys.HNS_RESOLVER_URL) else prefs[Keys.HNS_RESOLVER_URL] = url
+        }
+        return true
+    }
+
     private object Keys {
+        val HNS_ENABLED = booleanPreferencesKey("hns_enabled")
+        val HNS_RESOLVER_URL = stringPreferencesKey("hns_resolver_url")
         val OPEN_WITHOUT_GATEWAY = booleanPreferencesKey("open_without_gateway")
         val ASK_WHERE_TO_SAVE = booleanPreferencesKey("ask_where_to_save")
         /** The engine id *Search suggestions* was turned on for (see [searchSuggestions]). */
