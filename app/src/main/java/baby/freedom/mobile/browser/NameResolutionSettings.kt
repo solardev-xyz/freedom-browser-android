@@ -36,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
@@ -69,6 +70,7 @@ import baby.freedom.mobile.ens.KeyedRpcProvider
 import baby.freedom.mobile.ens.RpcEndpointCheck
 import baby.freedom.mobile.l10n.Strings
 import baby.freedom.mobile.ui.isLight
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +100,8 @@ private val ROW_CCIP: String get() = Strings.get(R.string.names_ccip_title)
 private val CCIP_HELP: String get() = Strings.get(R.string.names_ccip_help)
 private val ROW_GATEWAY: String get() = Strings.get(R.string.names_open_without_gateway_title)
 private val GATEWAY_HELP: String get() = Strings.get(R.string.names_open_without_gateway_help)
+private val ROW_HNS: String get() = Strings.get(R.string.hns_beta_title)
+private val HNS_HELP: String get() = Strings.get(R.string.hns_beta_help)
 
 private val SUB_CUSTOM: String get() = Strings.get(R.string.names_custom_title)
 private val CUSTOM_HELP: String get() = Strings.get(R.string.names_custom_help)
@@ -132,7 +136,11 @@ private fun sourceLine(source: EnsRpcConfig.Source): String = when (source.kind)
     else -> "${source.label} · ${source.url}"
 }
 
-internal fun ensSectionRows(config: EnsRpcConfig, openWithoutGateway: Boolean = false) = listOf(
+internal fun ensSectionRows(
+    config: EnsRpcConfig,
+    openWithoutGateway: Boolean = false,
+    hnsEnabled: Boolean = false,
+) = listOf(
     settingsRow("about", ENS_ABOUT),
     settingsRow(
         "order",
@@ -152,6 +160,10 @@ internal fun ensSectionRows(config: EnsRpcConfig, openWithoutGateway: Boolean = 
     ),
     settingsRow("ccip", ROW_CCIP, onOff(config.ccipRead), CCIP_HELP, "EIP-3668"),
     settingsRow("gateway", ROW_GATEWAY, onOff(openWithoutGateway), GATEWAY_HELP, "eth.limo", "eth.link", "bzz.link"),
+    settingsRow(
+        "hns", ROW_HNS, onOff(hnsEnabled), HNS_HELP,
+        Strings.get(R.string.hns_resolver_setting), Strings.get(R.string.hns_resolver), "DNSLink", "DoH",
+    ),
 )
 
 /**
@@ -204,6 +216,7 @@ internal fun NameResolutionSection(
     config: EnsRpcConfig,
     settings: NodeSettings,
     openWithoutGateway: Boolean = false,
+    hnsEnabled: Boolean = false,
     query: String = "",
 ) {
     val scope = rememberCoroutineScope()
@@ -281,7 +294,84 @@ internal fun NameResolutionSection(
                 onCheckedChange = { on -> scope.launch { settings.setOpenWithoutGateway(on) } },
             )
         }
+        if ("hns" in visible) {
+            if (visible.any { it != "hns" }) Spacer(Modifier.height(12.dp))
+            SwitchRow(
+                icon = Icons.Filled.Public,
+                title = ROW_HNS,
+                help = HNS_HELP,
+                checked = hnsEnabled,
+                enabled = true,
+                onCheckedChange = { on -> scope.launch { settings.setHnsEnabled(on) } },
+            )
+            HnsResolverSetting(settings)
+        }
     }
+}
+
+@Composable
+private fun HnsResolverSetting(settings: NodeSettings) {
+    var editing by remember { mutableStateOf(false) }
+    TextButton(onClick = { editing = true }, modifier = Modifier.padding(start = 40.dp)) {
+        Text(stringResource(R.string.hns_resolver_setting))
+    }
+    if (!editing) return
+    val saved = settings.hnsResolverUrl.collectAsState(initial = null).value ?: return
+    var draft by remember { mutableStateOf(saved) }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val valid = HnsResolver.endpoint(draft) != null
+    val scope = rememberCoroutineScope()
+    fun update(url: String) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            failed = try {
+                !settings.setHnsResolverUrl(url)
+            } catch (_: IOException) {
+                true
+            }
+            saving = false
+            if (!failed) editing = false
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { if (!saving) editing = false },
+        title = { Text(stringResource(R.string.hns_resolver_setting)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.hns_resolver_help))
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = {
+                        draft = it.trim().take(513)
+                        failed = false
+                    },
+                    label = { Text(stringResource(R.string.hns_resolver)) },
+                    enabled = !saving,
+                    singleLine = true,
+                    isError = draft.isNotEmpty() && !valid,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (draft.isNotEmpty() && !valid) SaveErrorText(stringResource(R.string.hns_resolver_invalid))
+                if (failed) SaveErrorText(stringResource(R.string.hns_resolver_failed))
+                if (saved.isNotEmpty()) {
+                    TextButton(onClick = { update("") }, enabled = !saving) {
+                        Text(stringResource(R.string.hns_resolver_forget))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { update(draft) }, enabled = !saving && valid && draft != saved) {
+                Text(stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { editing = false }, enabled = !saving) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
 }
 
 @Composable

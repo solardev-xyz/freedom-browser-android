@@ -1,6 +1,7 @@
 package baby.freedom.mobile.browser
 
 import baby.freedom.mobile.ui.Appearance
+import baby.freedom.mobile.ens.EnsRpcConfig
 import baby.freedom.swarm.IpfsInfo
 import baby.freedom.swarm.IpfsStatus
 import org.junit.Assert.assertEquals
@@ -17,6 +18,14 @@ class SettingsSearchTest {
 
     private fun visible(query: String, title: String = "Browsing data") =
         visibleSettingsRows(query, title, rows)
+
+    @Test
+    fun `the Handshake resolver setting is discoverable even while off`() {
+        val rows = ensSectionRows(EnsRpcConfig())
+        for (query in listOf("Handshake resolver", "DoH", "DNSLink")) {
+            assertTrue(query, "hns" in visibleSettingsRows(query, "Name resolution", rows))
+        }
+    }
 
     @Test
     fun `blank query shows every row`() {

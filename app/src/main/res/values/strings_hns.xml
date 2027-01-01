@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hns_title" translatable="false">hns://%1$s</string>
+    <string name="hns_content" translatable="false">ipfs://%1$s</string>
+    <string name="hns_interrupted">The page changed. Enter the Handshake address again.</string>
+    <string name="hns_bad_address">Enter hns:// followed by one Handshake name. Paths, subdomains and reserved names are unsupported.</string>
+    <string name="hns_unavailable">Handshake requires a regular tab, Tor off and the built-in IPFS node.</string>
+    <string name="hns_explain">Look for an IPFS site on Handshake. The resolver sees the name and may see your IP address. System DNS and any configured proxy can see the resolver host. Changes here apply only to this visit.</string>
+    <string name="hns_resolver_setting">Handshake resolver</string>
+    <string name="hns_resolver_help">The resolver supplies the destination for each name. Save its URL to fill it in on future visits. Freedom stores this URL as plain text in settings. Leave out keys and tokens. Saving sends no request.</string>
+    <string name="hns_resolver_invalid">Enter the HTTPS URL of a public server, with a path and no credentials, query or fragment.</string>
+    <string name="hns_resolver_forget">Forget resolver</string>
+    <string name="hns_resolver_failed">Could not update the saved resolver. Try again.</string>
+    <string name="hns_resolver">Handshake DNS over HTTPS URL</string>
+    <string name="hns_lookup">Look up name</string>
+    <string name="hns_looking_up">Looking up…</string>
+    <string name="hns_disclosure">Resolver-attested: %1$s supplied this content ID. Freedom has not independently verified the name. Opening it may share the content ID and your IP address with routing services, HTTP providers and IPFS peers.</string>
+    <string name="hns_open">Open on IPFS</string>
+    <string name="hns_outage">Could not reach the resolver or complete the lookup.</string>
+    <string name="hns_refused">The resolver declined the request.</string>
+    <string name="hns_invalid_reply">The resolver sent an invalid answer.</string>
+    <string name="hns_unconfirmed">The resolver did not provide an authenticated answer with a usable lifetime.</string>
+    <string name="hns_missing">No DNSLink record was returned. This resolver may not support Handshake.</string>
+    <string name="hns_unsupported">The name has no DNSLink record with a supported IPFS content ID.</string>
+    <string name="hns_conflict">The name has conflicting DNSLink records.</string>
+    <string name="hns_expired">The answer expired. Look up the name again.</string>
+    <string name="hns_beta_title">Handshake (Beta)</string>
+    <string name="hns_beta_help">Allow hns:// lookups in regular tabs with Tor off and the built-in IPFS node. Use a saved resolver or enter one for this visit. Confirm each destination before opening it.</string>
+    <string name="hns_beta_off">Handshake (Beta) is off. Turn it on in Settings → Name resolution.</string>
+</resources>
